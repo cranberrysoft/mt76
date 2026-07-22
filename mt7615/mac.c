@@ -792,6 +792,20 @@ int mt7615_mac_write_txwi(struct mt7615_dev *dev, __le32 *txwi,
 	if (!(info->flags & IEEE80211_TX_CTL_AMPDU))
 		txwi[2] |= cpu_to_le32(MT_TXD2_BA_DISABLE);
 
+	/* TEST(ap160-agg-probe): force non-aggregated TX on 160 MHz and log
+	 * data-frame submissions, to compare against completions in tx_free.
+	 * If submissions appear in dmesg but frees do not, the firmware/HW TX
+	 * engine is not completing AC-queue frames at 160 (even un-aggregated).
+	 */
+	if (!beacon && qid < MT_TXQ_PSD &&
+	    mphy->chandef.width == NL80211_CHAN_WIDTH_160) {
+		txwi[2] |= cpu_to_le32(MT_TXD2_BA_DISABLE);
+		if (net_ratelimit())
+			dev_info(dev->mt76.dev,
+				 "TX160DBG submit wcid=%d qid=%d len=%u BAoff\n",
+				 wcid ? wcid->idx : -1, qid, skb->len);
+	}
+
 	txwi[4] = 0;
 	txwi[6] = 0;
 
@@ -1565,6 +1579,12 @@ static void mt7615_mac_tx_free(struct mt7615_dev *dev, void *data, int len)
 	}
 
 	count = le16_get_bits(free->ctrl, MT_TX_FREE_MSDU_ID_CNT);
+	/* TEST(ap160-agg-probe): log TX completions (token frees) at 160 MHz.
+	 * Compare against "TX160DBG submit" lines: submissions without frees =
+	 * the AP-160 TX-completion stall, live in dmesg.
+	 */
+	if (dev->mphy.chandef.width == NL80211_CHAN_WIDTH_160 && net_ratelimit())
+		dev_info(dev->mt76.dev, "TX160DBG free count=%d\n", count);
 	if (is_mt7615(&dev->mt76)) {
 		__le16 *token = tx_token;
 
