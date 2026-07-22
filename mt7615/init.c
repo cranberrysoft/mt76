@@ -403,7 +403,8 @@ mt7615_init_wiphy(struct ieee80211_hw *hw)
 	ieee80211_hw_set(hw, TX_STATUS_NO_AMPDU_LEN);
 	ieee80211_hw_set(hw, WANT_MONITOR_VIF);
 	ieee80211_hw_set(hw, SUPPORTS_RX_DECAP_OFFLOAD);
-	ieee80211_hw_set(hw, SUPPORTS_VHT_EXT_NSS_BW);
+	/* TEST(ap160-nss-revert): drop Extended-NSS-BW advertising (d6ae3505) to
+	 * check whether it regressed aggregated VHT160 in AP mode. */
 
 	if (is_mt7615(&phy->dev->mt76))
 		hw->max_tx_fragments = MT_TXP_MAX_BUF_NUM;
